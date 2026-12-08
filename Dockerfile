@@ -1,7 +1,7 @@
 FROM golang:latest AS builder
 # Build stage with latest Go version
 
-LABEL org.opencontainers.image.source https://github.com/GT-610/ip-derper
+LABEL org.opencontainers.image.source https://github.com/clyecao/ip-derper
 
 # Set environment variables for build
 ENV CGO_ENABLED=0 \

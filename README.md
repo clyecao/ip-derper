@@ -5,8 +5,8 @@
 A [Tailscale](https://github.com/tailscale/tailscale) DERP server docker image, using self-signed certificates for servers without domains.
 
 <p align="center">
-  <a href="https://github.com/GT-610/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/GT-610/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
-  <img src="https://img.shields.io/github/license/GT-610/ip-derper" alt="GitHub License">
+  <a href="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
+  <img src="https://img.shields.io/github/license/clyecao/ip-derper" alt="GitHub License">
 </p>
 
 
@@ -29,10 +29,10 @@ A [Tailscale](https://github.com/tailscale/tailscale) DERP server docker image, 
 
 ```bash
 # Pull the latest image
-docker pull ghcr.io/gt-610/ip-derper:latest
+docker pull ghcr.io/clyecao/ip-derper:latest
 
 # Run the container
-docker run -d --name ip-derper -p 443:443 -p 3478:3478/udp ghcr.io/gt-610/ip-derper:latest
+docker run -d --name ip-derper -p 443:443 -p 3478:3478/udp ghcr.io/clyecao/ip-derper:latest
 ```
 
 ### Use with Docker Compose / Podman Compose
@@ -41,7 +41,7 @@ An example `docker-compose.yml` file should look like this:
 ```yaml
 services:
   derper:
-    image: ghcr.io/gt-610/ip-derper:latest
+    image: ghcr.io/clyecao/ip-derper:latest
     container_name: derper # Or your favorite
     restart: unless-stopped
     ports:
@@ -69,7 +69,7 @@ Example with your own certificates:
 ```yaml
 services:
   derper:
-    image: ghcr.io/gt-610/ip-derper:latest
+    image: ghcr.io/clyecao/ip-derper:latest
     container_name: derper
     restart: unless-stopped
     ports:
@@ -88,7 +88,7 @@ services:
 
 ```bash
 # Clone the repository
-git clone https://github.com/gt-610/ip-derper.git
+git clone https://github.com/clyecao/ip-derper.git
 cd ip-derper
 
 docker build -t ip-derper .

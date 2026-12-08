@@ -5,8 +5,8 @@
 适用于无域名的服务器的 [Tailscale](https://github.com/tailscale/tailscale) DERP 服务器 Docker 镜像，使用自签名证书实现。
 
 <p align="center">
-  <a href="https://github.com/GT-610/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/GT-610/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
-  <img src="https://img.shields.io/github/license/GT-610/ip-derper" alt="GitHub License">
+  <a href="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
+  <img src="https://img.shields.io/github/license/clyecao/ip-derper" alt="GitHub License">
 </p>
 
 ## 功能
@@ -28,10 +28,10 @@
 
 ```bash
 # 拉取最新镜像
-docker pull ghcr.io/gt-610/ip-derper:latest
+docker pull ghcr.io/clyecao/ip-derper:latest
 
 # 运行容器
-docker run -d --name ip-derper -p 443:443 -p 3478:3478/udp ghcr.io/gt-610/ip-derper:latest
+docker run -d --name ip-derper -p 443:443 -p 3478:3478/udp ghcr.io/clyecao/ip-derper:latest
 ```
 
 ### 使用 Docker Compose / Podman Compose
@@ -41,7 +41,7 @@ docker run -d --name ip-derper -p 443:443 -p 3478:3478/udp ghcr.io/gt-610/ip-der
 ```yaml
 services:
   derper:
-    image: ghcr.io/gt-610/ip-derper:latest
+    image: ghcr.io/clyecao/ip-derper:latest
     container_name: derper # 容器名称任意
     restart: unless-stopped
     ports:
@@ -69,7 +69,7 @@ Let's Encrypt 现在 [支持 IP 证书](https://letsencrypt.org/2025/07/01/issui
 ```yaml
 services:
   derper:
-    image: ghcr.io/gt-610/ip-derper:latest
+    image: ghcr.io/clyecao/ip-derper:latest
     container_name: derper
     restart: unless-stopped
     ports:
@@ -87,7 +87,7 @@ services:
 
 ```bash
 # 克隆仓库
-git clone https://github.com/gt-610/ip-derper.git
+git clone https://github.com/clyecao/ip-derper.git
 cd ip-derper
 
 docker build -t ip-derper .
