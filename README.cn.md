@@ -2,7 +2,7 @@
 
 # Tailscale IP Derper
 
-适用于无域名的服务器的 [Tailscale](https://github.com/tailscale/tailscale) DERP 服务器 Docker 镜像，使用自签名证书实现。
+适用于无域名的服务器的 [Tailscale](https://github.com/tailscale/tailscale) DERP 服务器，支持 Linux 二进制和 Docker 部署，使用自签名证书实现。
 
 <p align="center">
   <a href="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
@@ -17,12 +17,41 @@
 
 ## 环境要求
 
-- Docker / Podman
+- 二进制部署：Linux 和 systemd；容器部署：Docker / Podman
 - 手动编译需要 **Go 1.27.3+**（或 1.26 分支的 **Go 1.26.10+**）
 
 > **安全提示：** Go 1.27.3 / 1.26.10 是首批将涉事中间 CA 列入不信任清单的版本（[CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809)）。该防护是编译进二进制的，因此升级工具链后必须**重新编译** derper，仅升级工具链而沿用旧二进制仍然处于受影响状态。
 
 ## 安装
+
+### Linux 二进制部署（无需 Docker）
+
+适用于带 systemd 的 Ubuntu / Debian VPS，[发布页](https://github.com/clyecao/ip-derper/releases) 提供 amd64（x86_64）和 arm64（aarch64）版本。下面的命令在 VPS 上下载并校验固定版本。在一个空目录里运行，VPS 只需 curl、tar 和系统自带的 coreutils。
+
+```bash
+version=v0.1.0
+arch=$(dpkg --print-architecture)
+bundle="ip-derper-linux-$arch"
+base="https://github.com/clyecao/ip-derper/releases/download/$version"
+curl -fLO "$base/$bundle.tar.gz" && curl -fLO "$base/SHA256SUMS" &&
+  sha256sum --check --ignore-missing SHA256SUMS &&
+  tar -xzf "$bundle.tar.gz" &&
+  sudo install -m 0755 "$bundle/ip-derper" /usr/local/bin/ip-derper &&
+  sudo install -m 0644 "$bundle/ip-derper@.service" /etc/systemd/system/ &&
+  sudo systemctl daemon-reload
+```
+
+先用 `tailscale status` 确认 VPS 已加入你的 tailnet。服务默认通过本机 tailscaled 验证客户端。将下面的示例地址换成 VPS 的**公网 IPv4**，放行 TCP 443 和 UDP 3478。如果旧 Docker 容器正在使用这些端口，先停止它。
+
+```bash
+DERP_IP=203.0.113.10
+sudo systemctl enable --now "ip-derper@$DERP_IP.service"
+sudo journalctl -u "ip-derper@$DERP_IP.service" -n 30 --no-pager
+```
+
+首次启动时，derper 会生成自签证书。日志中的 JSON 包含 `HostName` 和 `CertName: sha256-raw:…`。按 [Tailscale 自定义 DERP 指南](https://tailscale.com/kb/1118/custom-derp-servers) 将这个节点加入现有策略的 `derpMap.Regions`，再在另一台客户端运行 `tailscale netcheck` 检查中继延迟。证书和节点密钥保存在 `/var/lib/ip-derper-<公网IPv4>/`，重启后继续使用。若已在用 Docker 自签证书，新生成的证书需要在策略中更新指纹。
+
+升级时重新执行下载和安装步骤，再运行 `sudo systemctl restart "ip-derper@$DERP_IP.service"`。停用服务可运行 `sudo systemctl disable --now "ip-derper@$DERP_IP.service"`。构建机使用 Go 1.27.5 运行 `packaging/build-release.sh ./dist` 可生成同样格式的发布包。
 
 ### 使用 Docker / Podman（推荐）
 

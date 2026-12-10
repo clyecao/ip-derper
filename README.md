@@ -2,7 +2,7 @@
 
 # Tailscale IP Derper
 
-A [Tailscale](https://github.com/tailscale/tailscale) DERP server docker image, using self-signed certificates for servers without domains.
+A [Tailscale](https://github.com/tailscale/tailscale) DERP server for Linux and Docker, using self-signed certificates for servers without domains.
 
 <p align="center">
   <a href="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml"><img src="https://github.com/clyecao/ip-derper/actions/workflows/docker-publish.yml/badge.svg" alt="Docker"></a>
@@ -18,12 +18,41 @@ A [Tailscale](https://github.com/tailscale/tailscale) DERP server docker image, 
 
 ## Prerequisites
 
-- Docker / Podman
+- Linux with systemd for native deployment, or Docker / Podman for containers
 - Or **Go 1.27.3+** (or **Go 1.26.10+** on the 1.26 branch) for manual compilation
 
 > **Security note:** Go 1.27.3 / 1.26.10 are the first releases that distrust the compromised intermediate CAs ([CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809)). The mitigation is compiled into the binary, so after upgrading the Go toolchain you must **recompile** derper — upgrading the toolchain alone leaves already-built binaries exposed.
 
 ## Installation
+
+### Linux binary deployment (no Docker required)
+
+Use this on an Ubuntu or Debian VPS with systemd. [Releases](https://github.com/clyecao/ip-derper/releases) include amd64 (x86_64) and arm64 (aarch64) binaries. Run these commands in an empty directory on the VPS to download and verify the pinned release. The host needs curl, tar and coreutils.
+
+```bash
+version=v0.1.0
+arch=$(dpkg --print-architecture)
+bundle="ip-derper-linux-$arch"
+base="https://github.com/clyecao/ip-derper/releases/download/$version"
+curl -fLO "$base/$bundle.tar.gz" && curl -fLO "$base/SHA256SUMS" &&
+  sha256sum --check --ignore-missing SHA256SUMS &&
+  tar -xzf "$bundle.tar.gz" &&
+  sudo install -m 0755 "$bundle/ip-derper" /usr/local/bin/ip-derper &&
+  sudo install -m 0644 "$bundle/ip-derper@.service" /etc/systemd/system/ &&
+  sudo systemctl daemon-reload
+```
+
+Run `tailscale status` to confirm the VPS has joined your tailnet. By default the service verifies clients through the local tailscaled daemon. Replace the example address with the **public IPv4 address** of the VPS and allow TCP 443 and UDP 3478. Stop the old Docker container first if it owns those ports.
+
+```bash
+DERP_IP=203.0.113.10
+sudo systemctl enable --now "ip-derper@$DERP_IP.service"
+sudo journalctl -u "ip-derper@$DERP_IP.service" -n 30 --no-pager
+```
+
+On first start, derper generates a self-signed certificate. The JSON in the journal includes the node’s `HostName` and `CertName: sha256-raw:…`. Add this node to a region in the existing policy’s `derpMap.Regions` using the [Tailscale custom DERP guide](https://tailscale.com/kb/1118/custom-derp-servers). Run `tailscale netcheck` on another client to check relay latency. The certificate and node key persist under `/var/lib/ip-derper-<public IPv4>/` across restarts. If migrating from a Docker deployment with a self-signed certificate, update the policy with the new fingerprint.
+
+To upgrade, repeat the download and installation steps for the new release, then run `sudo systemctl restart "ip-derper@$DERP_IP.service"`. To stop and disable the service, run `sudo systemctl disable --now "ip-derper@$DERP_IP.service"`. On a build machine, run `packaging/build-release.sh ./dist` with Go 1.27.5 to build the release archives.
 
 ### Use with Docker / Podman (Recommended)
 
