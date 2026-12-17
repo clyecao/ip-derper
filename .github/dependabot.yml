@@ -1,0 +1,14 @@
+version: 2
+
+updates:
+  # Base images follow a minor line (1.27 / 3.25); this proposes the next one.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+
+  # Actions are referenced by major tag; this only fires on a new major.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

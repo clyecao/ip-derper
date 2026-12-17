@@ -1,4 +1,4 @@
-[简体中文](README.cn.md)
+[简体中文](README.zh-CN.md)
 
 # Tailscale IP Derper
 
@@ -12,16 +12,17 @@ A [Tailscale](https://github.com/tailscale/tailscale) DERP server for Linux and 
 
 ## Features
 
-- Rolling release with latest Tailscale code
-- Automatic self-signed certificate generation (or use your own certificates)
-- Easy to configure
+- Builds from the newest Tailscale **release** at build time (not the `main` development branch), rebuilt monthly
+- Base image patch releases are picked up automatically
+- Automatic self-signed certificate generation, or use your own / Let's Encrypt IP certificates
+- Images are signed with cosign (keyless) and carry SBOM + SLSA provenance attestations
 
 ## Prerequisites
 
 - Linux with systemd for native deployment, or Docker / Podman for containers
-- Or **Go 1.27.3+** (or **Go 1.26.10+** on the 1.26 branch) for manual compilation
+- Or **Go 1.27.5+** (or **Go 1.26.12+** on the 1.26 branch) for manual compilation
 
-> **Security note:** Go 1.27.3 / 1.26.10 are the first releases that distrust the compromised intermediate CAs ([CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809)). The mitigation is compiled into the binary, so after upgrading the Go toolchain you must **recompile** derper — upgrading the toolchain alone leaves already-built binaries exposed.
+> **Security note:** Go 1.27.3 / 1.26.10 were the first releases that distrust the compromised eMudhra intermediate CAs ([CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809), [TS-2026-013](https://tailscale.com/security-bulletins)). The mitigation is compiled into the binary, so after upgrading the Go toolchain you must **recompile** derper — upgrading the toolchain alone leaves already-built binaries exposed. Current releases are Go 1.27.5 / 1.26.12, and this image is rebuilt monthly from the newest release, so it picks up such fixes without manual intervention.
 
 ## Installation
 
@@ -81,11 +82,57 @@ services:
       - DERP_VERIFY_CLIENTS=false # If you don't want other clients to use this DERP, add your server to your Tailnet and set it to true
 ```
 
+## Certificates
+
+A DERP server reachable by IP needs *some* certificate. There are three options, in order of preference.
+
+### 1. Let's Encrypt IP certificates (best, needs port 80)
+
+Since [Let's Encrypt issues IP address certificates](https://letsencrypt.org/2025/07/01/issuing-our-first-ip-address-certificate), derper can obtain and renew them automatically. Certificates are short-lived (~6 days) and renewed on demand.
+
+```yaml
+    ports:
+      - "443:443"
+      - "80:80"      # required for the ACME HTTP-01 challenge
+      - "3478:3478/udp"
+    environment:
+      - DERP_HOST=203.0.113.10
+      - DERP_SELF_CERT=false
+      - DERP_CERTMODE=letsencrypt
+      - DERP_ACME_IP_CERTS=true
+```
+
+The ACME server must be able to reach port 80 on that IP. Because the certificate chains to a public CA, **you do not need to set `certName` in your derpmap** — there is nothing to update when it renews.
+
+### 2. Self-signed, rotated on every start (default)
+
+The container generates a fresh ECDSA P-384 certificate on startup, valid for 365 days, and never reuses it. The private key only ever lives inside that container's writable layer.
+
+Because the certificate changes, the `certName` in your derpmap changes too. The fingerprint is printed at startup in a greppable form:
+
+```bash
+docker logs ip-derper 2>&1 | grep derp-cert-name
+# derp-cert-name=sha256-raw:82dd15e5...
+```
+
+Put that value into the `certName` field of your DERP node, then restart the Tailscale clients (or wait for the derpmap to propagate). Forgetting this step is the most common reason a custom DERP node "silently stops working" after a container restart.
+
+### 3. Self-signed, reused across restarts
+
+If you would rather pin the fingerprint once, set `DERP_CERT_REUSE=true` and keep `/app/certs` on a volume:
+
+```yaml
+    environment:
+      - DERP_CERT_REUSE=true
+    volumes:
+      - ./certs:/app/certs
+```
+
+The certificate is reused until fewer than 30 days remain, then reissued (and the `certName` in your derpmap must be updated again). The trade-off is a longer-lived private key on disk.
+
 ### Use Your Own SSL Certificates
 
-Let's Encrypt now [supports IP certificates](https://letsencrypt.org/2025/07/01/issuing-our-first-ip-address-certificate), so you can use them instead of auto-generated self-signed certificates.
-
-1. Set `DERP_SELF_CERT=false` in your environment configuration
+1. Set `DERP_SELF_CERT=false` and `DERP_CERTMODE=manual` in your environment configuration
 2. Mount your certificate as `/app/certs/<DERP_HOST>.crt`
 3. Mount your private key as `/app/certs/<DERP_HOST>.key`
 
@@ -123,6 +170,33 @@ cd ip-derper
 docker build -t ip-derper .
 ```
 
+## Verifying the image
+
+Every published image is built from the commit recorded in its labels and signed with cosign via GitHub's OIDC issuer:
+
+```bash
+cosign verify ghcr.io/clyecao/ip-derper:latest \
+  --certificate-identity-regexp '^https://github.com/clyecao/ip-derper/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Signatures are stored in the sigstore bundle format, so verifying needs cosign v3 or newer.
+
+```bash
+# Which Tailscale release is inside this image? (set by CI; local builds only have the file)
+docker inspect --format '{{ index .Config.Labels "com.ip-derper.tailscale-ref" }}' ghcr.io/clyecao/ip-derper:latest
+docker run --rm ghcr.io/clyecao/ip-derper:latest cat /app/tailscale-commit
+
+# Provenance and SBOM attestations
+docker buildx imagetools inspect ghcr.io/clyecao/ip-derper:latest
+```
+
+Pin by digest for production use, and let Dependabot/Renovate move it deliberately:
+
+```yaml
+    image: ghcr.io/clyecao/ip-derper@sha256:<digest>
+```
+
 ## Configuration
 
 The DERP server can be configured through environment variables:
@@ -132,7 +206,10 @@ The DERP server can be configured through environment variables:
 | `DERP_HOST` | The hostname for the DERP server (optional, IP or domain) | Optional | Valid IP address or domain name (e.g., `192.168.1.100` or `example.com`) |
 | `DERP_STUN` | Enable STUN service | **Required** | `true` or `false` |
 | `DERP_VERIFY_CLIENTS` | Whether to allow other clients to use this DERP server | **Required** | `true` or `false` |
-| `DERP_SELF_CERT` | Whether to automatically generate self-signed certificates | Optional | `true` (default) or `false` |
+| `DERP_SELF_CERT` | Whether to generate a self-signed certificate at startup (manual mode only) | Optional | `true` (default) or `false` |
+| `DERP_CERTMODE` | Certificate mode | Optional | `manual` (default) or `letsencrypt` |
+| `DERP_ACME_IP_CERTS` | Request Let's Encrypt certificates for the server's IPs (implies `DERP_CERTMODE=letsencrypt`, needs port 80) | Optional | `true` or `false` (default) |
+| `DERP_CERT_REUSE` | Reuse an existing self-signed certificate instead of reissuing on every start | Optional | `true` or `false` (default) |
 
 ## Technical Details
 
@@ -140,24 +217,30 @@ The DERP server can be configured through environment variables:
 
 The included Dockerfile builds a minimal image based on Alpine Linux. It will:
 
-- Download Tailscale DERP server code from GitHub and compile DERP server binary
+- Track the current minor line of both base images, so patch releases are picked up without a digest bump
+- Resolve the newest Tailscale release tag at build time (pre-releases excluded), verify it against the expected commit when one is supplied, and compile with `-trimpath`
+- Record the Go version and Tailscale commit inside the image at `/app/go-version` and `/app/tailscale-commit`
 - Automatically generate self-signed certificates using the included `build_cert.sh` script
-- Optimize for size and performance
 
 ### Certificate build script
 
-The `build_cert.sh` script automatically generates self-signed certificates when the container starts. It creates:
+`build_cert.sh` runs at container start when `DERP_SELF_CERT=true` and `DERP_CERTMODE=manual`. It creates:
 
-- A 2048-bit RSA private key
-- A certificate with ECDSA secp384r1 curve and SHA-384 signature
-- Subject Alternative Name (SAN) for the configured hostname
+- An ECDSA secp384r1 private key
+- A certificate signed with SHA-384, valid for 365 days
+- Subject Alternative Names for both the DNS name and IP form of `DERP_HOST`
 - Proper certificate extensions for web server usage
+
+It prints `derp-cert-name=sha256-raw:...` for your derpmap.
 
 ### GitHub Actions Workflow
 
 The repository includes a GitHub Actions workflow for automatic Docker image publishing. It:
 
-- Builds and pushes a `latest` tag image for the main branch
+- Rebuilds on the 15th of each month and on every push to `main`, resolving the newest Tailscale release tag at build time
+- Uses the current major version of each action
+- Builds and pushes `latest` for the main branch
+- Publishes SBOM and provenance attestations
 - Signs images using cosign for security
 
 ## Contributing
