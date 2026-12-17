@@ -30,7 +30,7 @@
 适用于带 systemd 的 Ubuntu / Debian VPS，[发布页](https://github.com/clyecao/ip-derper/releases) 提供 amd64（x86_64）和 arm64（aarch64）版本。下面的命令在 VPS 上下载并校验固定版本。在一个空目录里运行，VPS 只需 curl、tar 和系统自带的 coreutils。
 
 ```bash
-version=v0.1.0
+version=v0.2.0
 arch=$(dpkg --print-architecture)
 bundle="ip-derper-linux-$arch"
 base="https://github.com/clyecao/ip-derper/releases/download/$version"

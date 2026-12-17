@@ -31,7 +31,7 @@ A [Tailscale](https://github.com/tailscale/tailscale) DERP server for Linux and 
 Use this on an Ubuntu or Debian VPS with systemd. [Releases](https://github.com/clyecao/ip-derper/releases) include amd64 (x86_64) and arm64 (aarch64) binaries. Run these commands in an empty directory on the VPS to download and verify the pinned release. The host needs curl, tar and coreutils.
 
 ```bash
-version=v0.1.0
+version=v0.2.0
 arch=$(dpkg --print-architecture)
 bundle="ip-derper-linux-$arch"
 base="https://github.com/clyecao/ip-derper/releases/download/$version"

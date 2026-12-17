@@ -5,8 +5,8 @@ out=$(mkdir -p "${1:?Usage: build-release.sh OUTPUT_DIRECTORY}" && cd "$1" && pw
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-upstream=v1.106.4
-commit=495fc46e0376ace00c2c941cafd9d43a7be01e73
+upstream=v1.106.7
+commit=d2641f8fb86254fe12d145ff57e6846603ef0257
 
 git clone --quiet --depth 1 --branch "$upstream" https://github.com/tailscale/tailscale.git "$work/tailscale"
 cd "$work/tailscale"
